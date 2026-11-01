@@ -5,15 +5,20 @@ A real-time chat application with group rooms and direct messages and a horizont
 ![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
 ![NodeJS](https://img.shields.io/badge/node.js-%236DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/express.js-000000?style=for-the-badge&logo=express&logoColor=white)
+![Prisma](https://img.shields.io/badge/prisma-%23242424.svg?style=for-the-badge&logo=prisma&logoColor=white)
 ![Postgres](https://img.shields.io/badge/postgres-%23316192.svg?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/redis-%23DD0031.svg?style=for-the-badge&logo=redis&logoColor=white)
 ![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
+![Zustand](https://img.shields.io/badge/zustand-%23000000.svg?style=for-the-badge&logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/tailwindcss-%2338bdf8.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![React Router](https://img.shields.io/badge/react_router-%23ca4245.svg?style=for-the-badge&logo=react-router&logoColor=white)
 ![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
 ![React Query](https://img.shields.io/badge/React%20Query-%23FF4154.svg?style=for-the-badge&logo=react%20query&logoColor=white)
+![Zod](https://img.shields.io/badge/zod-%233e66b0.svg?style=for-the-badge&logo=zod&logoColor=white)
 ![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
 
-![Home](https://i.ibb.co/35tMg6Cz/image.png)
-![Group](https://i.ibb.co/JR14DNNH/image.png)
+
+![Group](https://media.discordapp.net/attachments/1304506429545386027/1566466480378486944/image.png?ex=6ae8a518&is=6ae75398&hm=2a83ea6e4e9aeaae712f91985d19709a30026acbd9f7077857645ecde15dd182&=&format=webp&quality=lossless)
 
 The emphasis is on behaviour under real conditions: reconnects, several tabs per user, dead connections, concurrent writes, and more than one server instance.
 
@@ -316,6 +321,7 @@ npm run build
 
 - **Tests:** the suite is unit tests with Prisma and Redis mocked. It covers the services, validation, middleware and handlers. There is no integration suite against a real database yet.
 - **Adding a WebSocket message type:** add the Zod schema to the protocol file, add a handler under `server/src/ws/handlers`, route it in the dispatcher, then run `npm run sync:protocol` in the client.
+
 
 
 
