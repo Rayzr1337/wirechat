@@ -39,7 +39,7 @@ The emphasis is on behaviour under real conditions: reconnects, several tabs per
 
 | Area | What it does |
 | --- | --- |
-| Accounts | Register, log in, log out. Session JWT in an httpOnly cookie. Email verification, and re-verification whenever the email changes. Profile, password and email changes. |
+| Accounts | Register, log in, log out. A 15-minute access JWT and a rotating refresh token, both in httpOnly cookies. Email verification, and re-verification whenever the email changes. Profile, password and email changes. |
 | Rooms | Group rooms and 1-to-1 direct messages. Exactly one DM per pair of users. A group is joined by sharing its id or link. |
 | Roles | Owner, admin and member. Promote, demote, kick and transfer ownership. Ownership passes on automatically when the owner leaves. |
 | Messaging | Send, edit and delete messages over WebSocket. History is persisted and loaded with cursor pagination. |
@@ -203,7 +203,8 @@ All endpoints are JSON. The session cookie is sent automatically on same-origin 
 | --- | --- | --- |
 | `POST /register` | none | Create an account, sign in, send a verification email |
 | `POST /login` | none | Sign in |
-| `POST /logout` | none | Clear the session cookie |
+| `POST /refresh` | `rToken` cookie | Rotate the refresh token and issue a new token pair without extending the session |
+| `POST /logout` | none | Revoke the refresh token and clear both session cookies |
 | `POST /ws-ticket` | cookie | Get a one-time WebSocket ticket (valid for about 10 seconds) |
 | `GET /verify-email?token=` | none | Confirm an email address |
 | `POST /resend-verification` | cookie | Send a new verification email |
@@ -257,7 +258,7 @@ Sending, editing and deleting messages is done over WebSocket only.
 |-------|------|
 | API rate limit | 500 requests per 5 minutes per IP |
 | Auth rate limit | 10 requests per 15 minutes per IP |
-| Auth rate limit skip | `/ws-ticket` endpoint is excluded from auth rate limiting |
+| Auth rate limit skip | `/ws-ticket` and `/refresh` endpoints are excluded from auth rate limiting |
 | WebSocket message rate limit | 60 messages per 10 seconds per user |
 
 ## WebSocket protocol
@@ -295,11 +296,12 @@ Error codes are shared with REST. `INVALID_MESSAGE` means the client sent a malf
 "Logged in" means the server accepts the cookie, so the client never reads the token and instead asks the server who it is.
 
 1. On load the client calls `GET /api/users/me`. A 200 returns the user, a 401 means logged out, and anything else is an error screen with a retry button.
-2. Login and register set an httpOnly `token` cookie (`SameSite=Lax`, `Secure` in production, 7 days).
-3. After a successful login the client refetches `me`, and the route guard sends the user to the app.
-4. A reload repeats step 1 and the session continues.
-5. Logout clears the cookie, then the client empties its query cache and resets every store.
-6. The email link opens the client's `/verify-email` page, which calls the verify endpoint once.
+2. Login and register set an httpOnly `token` access cookie (`SameSite=Lax`, `Secure` in production, 15 minutes) and an httpOnly `rToken` refresh cookie (`SameSite=Lax`, `Secure` in production, 3 days, scoped to `/api/auth`).
+3. When a request gets a 401, the client calls `/api/auth/refresh`. The server consumes the stored SHA-256 hash, issues a new token pair, and preserves the refresh token's original expiry. The client retries the original request once.
+4. After a successful login the client refetches `me`, and the route guard sends the user to the app.
+5. A reload repeats step 1 and refreshes the session if the access cookie has expired.
+6. Logout revokes the presented refresh token in the database, clears both cookies, then the client empties its query cache and resets every store.
+7. The email link opens the client's `/verify-email` page, which calls the verify endpoint once.
 
 Email verification gates joining group rooms. Changing the email address resets verification until the new address is confirmed.
 

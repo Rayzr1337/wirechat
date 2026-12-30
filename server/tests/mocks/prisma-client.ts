@@ -33,6 +33,13 @@ const mockPrismaClient = {
     delete: vi.fn(),
     findFirst: vi.fn(),
   },
+  refreshToken: {
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    deleteMany: vi.fn(),
+    delete: vi.fn(),
+  },
   $connect: vi.fn().mockResolvedValue(undefined),
   $disconnect: vi.fn().mockResolvedValue(undefined),
   $executeRawUnsafe: vi.fn().mockResolvedValue(undefined),

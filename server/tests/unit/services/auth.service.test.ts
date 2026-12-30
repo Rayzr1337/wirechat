@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as authService from '@/services/auth.service';
 import { userRepository } from '@/repositories/user.repository';
+import { refreshTokenRepository } from '@/repositories/refresh-token.repository';
+import { hashRefreshToken, parseRefreshToken } from '@/libs/authTokens';
 import { mockPrisma } from '@/../tests/mocks/prisma-client';
 import { createTestUser } from '@/../tests/utils/factories';
 import { AppError } from '@/middleware/error.middleware';
 
 vi.mock('@/repositories/user.repository');
+vi.mock('@/repositories/refresh-token.repository');
 vi.mock('@/libs/redis', () => ({
   redisClient: {
     set: vi.fn().mockResolvedValue('OK'),
@@ -87,12 +90,13 @@ describe('auth.service', () => {
     });
   });
 
-  describe('issueToken', () => {
-    it('returns valid JWT', () => {
-      const token = authService.issueToken('user-123');
+  describe('issueAccessToken', () => {
+    it('returns valid JWT expiring in 15 minutes', () => {
+      const token = authService.issueAccessToken('user-123');
       expect(token).toBeDefined();
       const decoded = require('jsonwebtoken').decode(token);
       expect(decoded).toMatchObject({ userId: 'user-123' });
+      expect(decoded.exp - decoded.iat).toBe(15 * 60);
     });
 
     it('throws if JWT_SECRET not set', async () => {
@@ -100,9 +104,110 @@ describe('auth.service', () => {
       delete process.env.JWT_SECRET;
       const freshAuth = await import('@/services/auth.service');
       
-      expect(() => freshAuth.issueToken('user-123')).toThrow('JWT Secret is not defined');
+      expect(() => freshAuth.issueAccessToken('user-123')).toThrow('JWT Secret is not defined');
       
       process.env.JWT_SECRET = 'test-secret-key-for-testing-only';
+    });
+  });
+
+  describe('createSession', () => {
+    it('stores only the refresh token hash with a 3 day expiry', async () => {
+      const before = Date.now();
+      const session = await authService.createSession('user-123');
+      const after = Date.now();
+
+      expect(session.refreshToken.startsWith('user-123.')).toBe(true);
+      expect(session.refreshMaxAgeMs).toBe(3 * 24 * 60 * 60 * 1000);
+
+      const stored = vi.mocked(refreshTokenRepository.create).mock.calls[0][0];
+      expect(stored.tokenHash).toBe(hashRefreshToken(session.refreshToken));
+      expect(stored.tokenHash).not.toBe(session.refreshToken);
+      expect(stored.userId).toBe('user-123');
+      expect(stored.expiresAt.getTime()).toBeGreaterThanOrEqual(before + session.refreshMaxAgeMs);
+      expect(stored.expiresAt.getTime()).toBeLessThanOrEqual(after + session.refreshMaxAgeMs);
+    });
+  });
+
+  describe('rotateRefreshToken', () => {
+    it('replaces the token while preserving its absolute expiry', async () => {
+      const now = Date.now();
+      const rawToken = 'user-123.old-secret';
+      const current = {
+        tokenHash: hashRefreshToken(rawToken),
+        userId: 'user-123',
+        expiresAt: new Date(now + 60 * 60 * 1000),
+        createdAt: new Date(now - 60 * 60 * 1000),
+      };
+      vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(current);
+      vi.mocked(refreshTokenRepository.rotate).mockResolvedValue(true);
+
+      const session = await authService.rotateRefreshToken(rawToken);
+
+      expect(session.refreshToken).not.toBe(rawToken);
+      expect(session.refreshToken.startsWith('user-123.')).toBe(true);
+      expect(session.refreshMaxAgeMs).toBeLessThanOrEqual(60 * 60 * 1000);
+      expect(refreshTokenRepository.rotate).toHaveBeenCalledWith({
+        oldTokenHash: current.tokenHash,
+        userId: current.userId,
+        newTokenHash: hashRefreshToken(session.refreshToken),
+        expiresAt: current.expiresAt,
+        now: expect.any(Date),
+      });
+    });
+
+    it('deletes and rejects an expired token', async () => {
+      const rawToken = 'user-123.expired-secret';
+      const current = {
+        tokenHash: hashRefreshToken(rawToken),
+        userId: 'user-123',
+        expiresAt: new Date(Date.now() - 1000),
+        createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+      };
+      vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(current);
+
+      await expect(authService.rotateRefreshToken(rawToken))
+        .rejects.toMatchObject({ code: 'UNAUTHORIZED', statusCode: 401 });
+      expect(refreshTokenRepository.deleteByToken)
+        .toHaveBeenCalledWith(current.tokenHash, current.userId);
+      expect(refreshTokenRepository.rotate).not.toHaveBeenCalled();
+    });
+
+    it('rejects a token consumed by a concurrent refresh', async () => {
+      const rawToken = 'user-123.raced-secret';
+      const current = {
+        tokenHash: hashRefreshToken(rawToken),
+        userId: 'user-123',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        createdAt: new Date(),
+      };
+      vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(current);
+      vi.mocked(refreshTokenRepository.rotate).mockResolvedValue(false);
+
+      await expect(authService.rotateRefreshToken(rawToken))
+        .rejects.toMatchObject({ code: 'UNAUTHORIZED', statusCode: 401 });
+    });
+
+    it('rejects malformed tokens', async () => {
+      await expect(authService.rotateRefreshToken('not-a-token'))
+        .rejects.toMatchObject({ code: 'UNAUTHORIZED', statusCode: 401 });
+      expect(refreshTokenRepository.findByToken).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('invalidateRefreshToken', () => {
+    it('deletes the matching database entry', async () => {
+      const rawToken = 'user-123.active-secret';
+      await authService.invalidateRefreshToken(rawToken);
+
+      expect(refreshTokenRepository.deleteByToken).toHaveBeenCalledWith(
+        parseRefreshToken(rawToken)?.tokenHash,
+        'user-123',
+      );
+    });
+
+    it('ignores malformed tokens', async () => {
+      await authService.invalidateRefreshToken('not-a-token');
+      expect(refreshTokenRepository.deleteByToken).not.toHaveBeenCalled();
     });
   });
 

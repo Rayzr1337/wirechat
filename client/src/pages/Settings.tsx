@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ShieldIcon, MailIcon, TrashIcon } from '../components/ic
 import { useMe } from '../hooks/useMe';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError } from '../api/client';
+import { ApiError, request } from '../api/client';
 
 export function Settings() {
   const { data: me, isPending } = useMe();
@@ -114,7 +114,7 @@ export function Settings() {
               </div>
               <button onClick={() => {
                 if (window.confirm('Are you sure you want to delete your account? This cannot be undone.')) {
-                  fetch('/api/users/me', { method: 'DELETE', credentials: 'include' })
+                  request('/api/users/me', { method: 'DELETE' })
                     .then(() => { window.location.href = '/'; })
                     .catch(() => addToast('Failed to delete account', 'error'));
                 }
