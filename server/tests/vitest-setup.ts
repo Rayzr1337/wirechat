@@ -37,6 +37,12 @@ beforeEach(() => {
   mockPrisma.message.update.mockReset();
   mockPrisma.message.delete.mockReset();
   mockPrisma.message.findFirst.mockReset();
-  
+
+  mockPrisma.refreshToken.create.mockReset();
+  mockPrisma.refreshToken.findUnique.mockReset();
+  mockPrisma.refreshToken.findMany.mockReset();
+  mockPrisma.refreshToken.deleteMany.mockReset();
+  mockPrisma.refreshToken.delete.mockReset();
+
   mockPrisma.$transaction.mockImplementation(async (fn) => fn(mockPrisma));
 });

@@ -1,4 +1,5 @@
 import { useSocketStore } from '../stores/socketStore';
+import { request } from '../api/client';
 import { outgoingMessageSchema, type OutgoingMessage } from './protocol/schemas';
 
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -18,12 +19,9 @@ function getWsUrl() {
 }
 
 async function fetchTicket(): Promise<string> {
-  const res = await fetch('/api/auth/ws-ticket', {
+  const data = await request<{ ticket: string }>('/api/auth/ws-ticket', {
     method: 'POST',
-    credentials: 'include',
   });
-  if (!res.ok) throw new Error('Failed to fetch WS ticket');
-  const data = await res.json();
   return data.ticket;
 }
 

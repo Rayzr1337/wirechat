@@ -43,7 +43,7 @@ export function createApp() {
       max: 10,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
-      skip: (req) => req.path === '/ws-ticket',
+      skip: (req) => req.path === '/ws-ticket' || req.path === '/refresh',
       message: {
         status: 429,
         message: 'Too many authentication attempts from this IP, please try again later.'

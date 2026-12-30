@@ -33,8 +33,22 @@ model User {
 
   roomMemberships RoomMember[]
   messages        Message[]
+  refreshTokens   RefreshToken[]
 
   @@map("users")
+}
+
+model RefreshToken {
+  tokenHash String
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([tokenHash, userId])
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Room {

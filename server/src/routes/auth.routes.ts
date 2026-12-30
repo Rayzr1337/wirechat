@@ -10,6 +10,7 @@ export const authRouter = Router();
 
 authRouter.post("/register", validate(registerBodySchema), asyncErrorHandler(authController.register));
 authRouter.post("/login", validate(loginBodySchema), asyncErrorHandler(authController.login));
+authRouter.post("/refresh", asyncErrorHandler(authController.refresh));
 authRouter.post("/logout", asyncErrorHandler(authController.logout));
 
 authRouter.post("/ws-ticket", isUser, asyncErrorHandler(authController.getWsTicket));
